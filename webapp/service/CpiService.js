@@ -43,7 +43,7 @@ sap.ui.define([], function () {
         return buildDocusignPayload(oDocument, TERM_FIJO_DOCUMENT_TYPE);
     }
 
-    async function buildDocusignPayload(oDocument, sDocumentType) {
+    async function buildDocusignPayload(oDocument, sDocumentType, oValidatedRecipient) {
         const oConfig = DOCUMENT_CONFIGS[sDocumentType];
 
         if (!oConfig) {
@@ -51,15 +51,14 @@ sap.ui.define([], function () {
         }
 
         const oUser = oDocument?.user || {};
-        const sPersonalEmail = oUser.personalEmail
-            || oUser.primaryEmail
-            || oUser.emailPersonal
-            || oUser.privateEmail
-            || await _getPersonalEmail(oUser.userId);
-        const sWorkEmail = oUser.email
-            || oUser.businessEmail
-            || oUser.defaultEmail
-            || "";
+        const oRecipient = oValidatedRecipient?.userId && oValidatedRecipient.userId === oUser.userId
+            ? oValidatedRecipient
+            : await resolveDocusignRecipient(oUser);
+        const sPersonalEmail = oRecipient.personalEmail;
+        const sWorkEmail = oRecipient.workEmail;
+        if (!_firstNonEmptyEmail(oRecipient.email)) {
+            throw _createMissingEmailError(oUser, false);
+        }
         const sDocumentBase64 = cleanPdfBase64(await _documentToBase64(oDocument?.blob || oDocument?.pdfBytes));
 
         return {
@@ -110,6 +109,54 @@ sap.ui.define([], function () {
         };
     }
 
+    // Se usa antes de generar el PDF y al construir el payload para mantener la misma prioridad.
+    async function resolveDocusignRecipient(oUser) {
+        oUser = oUser || {};
+        let sPersonalEmail = _firstNonEmptyEmail(
+            oUser.personalEmail, oUser.primaryEmail, oUser.emailPersonal, oUser.privateEmail
+        );
+        const sWorkEmail = _firstNonEmptyEmail(oUser.email, oUser.businessEmail, oUser.defaultEmail);
+        let bPersonalEmailLookupFailed = false;
+
+        if (!sPersonalEmail) {
+            try {
+                sPersonalEmail = _firstNonEmptyEmail(await _getPersonalEmail(oUser.userId));
+            } catch (oError) {
+                bPersonalEmailLookupFailed = true;
+                console.warn("No se pudo consultar el correo personal; se intentará usar el empresarial.", oError);
+            }
+        }
+
+        if (!sPersonalEmail && !sWorkEmail) {
+            throw _createMissingEmailError(oUser, bPersonalEmailLookupFailed);
+        }
+        return {
+            userId: oUser.userId || "",
+            email: sPersonalEmail || sWorkEmail,
+            personalEmail: sPersonalEmail,
+            workEmail: sWorkEmail
+        };
+    }
+
+    function _firstNonEmptyEmail(...aValues) {
+        return aValues
+            .filter(sValue => typeof sValue === "string")
+            .map(sValue => sValue.trim())
+            .find(Boolean) || "";
+    }
+
+    function _createMissingEmailError(oUser, bPersonalEmailLookupFailed) {
+        const sEmployee = _joinName(oUser?.firstName, oUser?.lastName) || oUser?.userId || "seleccionado";
+        const sMessage = bPersonalEmailLookupFailed
+            ? "No se pudo consultar el correo personal del colaborador " + sEmployee +
+                " y no hay correo empresarial disponible. Verifica la consulta y los datos antes de reintentar."
+            : "El colaborador " + sEmployee +
+                " no tiene correo personal ni empresarial disponible. Registra un correo antes de enviar a DocuSign.";
+        const oError = new Error(sMessage);
+        oError.code = bPersonalEmailLookupFailed ? "PERSONAL_EMAIL_LOOKUP_FAILED" : "MISSING_SIGNER_EMAIL";
+        return oError;
+    }
+
     async function _getPersonalEmail(sUserId) {
         if (!sUserId) {
             return "";
@@ -149,6 +196,9 @@ sap.ui.define([], function () {
     }
 
     async function sendTerminoFijoToCPI(payload) {
+        if (!_firstNonEmptyEmail(payload?.employee?.email)) {
+            throw _createMissingEmailError(payload?.employee, false);
+        }
         const sUrl = getTerminoFijoCpiUrl();
 
         console.log("Enviando payload a CPI:", {
@@ -289,6 +339,7 @@ sap.ui.define([], function () {
         CPI_TERM_FIJO_PATH,
         DOCUMENT_TYPES,
         buildDocusignPayload,
+        resolveDocusignRecipient,
         buildTerminoFijoPayload,
         sendTerminoFijoToCPI,
         cleanPdfBase64

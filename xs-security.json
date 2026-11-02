@@ -8,6 +8,9 @@
       "description": "UAA"
     }
   ],
+  "foreign-scope-references": [
+    "user_attributes"
+  ],
   "role-templates": [
     {
       "name": "Token_Exchange",

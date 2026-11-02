@@ -3,6 +3,7 @@ sap.ui.define([
   "sap/ui/core/mvc/Controller",            // Clase base de la que extiende este controller
   "sap/ui/model/json/JSONModel",           // Modelo JSON para manejar el estado de la vista y el usuario
   "sap/m/MessageToast",                    // Muestra mensajes breves tipo "toast" al usuario
+  "sap/m/MessageBox",                      // Resumen de colaboradores omitidos en un lote
   "sap/ui/core/Icon",                     // Icono del diálogo de progreso de documentos
   "gestordoccolombia/util/LibraryLoader",  // Carga librerías externas (pdf-lib, html2canvas) solo cuando se necesitan
   // Helpers reutilizables
@@ -30,7 +31,7 @@ sap.ui.define([
 
 // El segundo argumento de sap.ui.define es la función que recibe cada módulo cargado,
 // en el mismo orden que el array de arriba.
-], (Controller, JSONModel, MessageToast, Icon, LibraryLoader, uiHelpers, formatHelpers,
+], (Controller, JSONModel, MessageToast, MessageBox, Icon, LibraryLoader, uiHelpers, formatHelpers,
     kitRetiro, otroSiRodamiento, otroSiAlimentacion15, otroSiAlimentacion11,
     otroSiAlimentacion10, beneficiosExtralegales, solicitudDeduccionesRetencion,
     compromisoEtica, autorizacionDescuento, datosPersonales, noDeclarante,
@@ -40,39 +41,39 @@ sap.ui.define([
   const DOCUSIGN_DOCUMENTS = {
     contratoTerminoFijo: {
       documentType: CpiService.DOCUMENT_TYPES.CONTRATO_TERMINO_FIJO,
-      generator: controller => contratoTerminoFijo.onDownloadPDFContratoTerminoFijo(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => contratoTerminoFijo.onDownloadPDFContratoTerminoFijo(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     contratoTerminoIndef: {
       documentType: CpiService.DOCUMENT_TYPES.CONTRATO_TERMINO_INDEFINIDO,
-      generator: controller => contratoTerminoIndef.onDownloadPDFContratoTerminoIndef(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => contratoTerminoIndef.onDownloadPDFContratoTerminoIndef(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     contratoAprendizajeLectivo: {
       documentType: CpiService.DOCUMENT_TYPES.CONTRATO_APRENDIZAJE_LECTIVO,
-      generator: controller => contratoAprendizajeLectivo.onDownloadPDFContratoAprendizajeLectivo(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => contratoAprendizajeLectivo.onDownloadPDFContratoAprendizajeLectivo(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     contratoAprendizajeProductivo: {
       documentType: CpiService.DOCUMENT_TYPES.CONTRATO_APRENDIZAJE_PRODUCTIVO,
-      generator: controller => contratoAprendizajeProductivo.onDownloadPDFContratoAprendizajeProductivo(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => contratoAprendizajeProductivo.onDownloadPDFContratoAprendizajeProductivo(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     contratoIndefIntegral: {
       documentType: CpiService.DOCUMENT_TYPES.CONTRATO_INDEFINIDO_INTEGRAL,
-      generator: controller => contratoIndefIntegral.onDownloadPDFContratoIndefIntegral(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => contratoIndefIntegral.onDownloadPDFContratoIndefIntegral(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     otroSiAlimentacion10: {
       documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_10000,
-      generator: controller => otroSiAlimentacion10.onDownloadPDFOtroSiAlimentacion10(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => otroSiAlimentacion10.onDownloadPDFOtroSiAlimentacion10(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     otroSiAlimentacion11: {
       documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_11500,
-      generator: controller => otroSiAlimentacion11.onDownloadPDFOtroSiAlimentacion11(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => otroSiAlimentacion11.onDownloadPDFOtroSiAlimentacion11(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     otroSiAlimentacion15: {
       documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_15000,
-      generator: controller => otroSiAlimentacion15.onDownloadPDFOtroSiAlimentacion15(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => otroSiAlimentacion15.onDownloadPDFOtroSiAlimentacion15(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     },
     otroSiRodamiento: {
       documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_RODAMIENTO,
-      generator: controller => otroSiRodamiento.onDownloadPDFOtroSiRodamiento(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true })
+      generator: (controller, selectedUsers) => otroSiRodamiento.onDownloadPDFOtroSiRodamiento(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
     }
   };
 
@@ -464,7 +465,8 @@ sap.ui.define([
     },
 
     _getCurrentUserId: function () {
-      return this.getOwnerComponent().getModel("user")?.getProperty("/firstname") || "";
+      const oUserModel = this.getOwnerComponent().getModel("user");
+      return oUserModel?.getProperty("/userId") || oUserModel?.getProperty("/firstname") || "";
     },
 
     _ensureDataForTitle: function (sTitle) {
@@ -648,6 +650,7 @@ sap.ui.define([
         "customListItemContratoTerminoIndef", "customListItemContratoAprendizajeLectivo",
         "customListItemContratoAprendizajeProductivo"
       ].forEach(sId => this.byId(sId)?.setVisible(false));
+      this._refreshDocumentGroups();
 
       // Arranca el flujo real de autenticación: usuario → empresa → grupos → perfil.
       this.getUserInfo();
@@ -837,7 +840,7 @@ sap.ui.define([
         const fnGetLayoutSignature = () => {
           const oGrid      = this.byId("gridItems");
           const oGridDomRef = oGrid?.getDomRef();
-          const aContent   = oGrid?.getContent?.() || [];
+          const aContent   = this._getDocumentSearchCards().map(oCard => this.byId(oCard.id)).filter(Boolean);
 
           if (!oGridDomRef || !aContent.length) return "";
 
@@ -929,46 +932,96 @@ sap.ui.define([
       });
     },
 
-    // Detecta el userId del usuario logueado a través de la API de SAP BTP
-    // y encadena getUserCompany() y getDataUser().
+    // Resuelve el username entregado por BTP al userId real de SuccessFactors.
+    // Algunos usuarios usan un login alfanumérico (ej. EVAGUIL1), pero su userId
+    // laboral es numérico (ej. 60002194). También acepta logins que ya son userId.
+    _resolveSuccessFactorsUser: function (sLoginName) {
+      const sNormalizedLogin = String(sLoginName || "").trim();
+      if (!sNormalizedLogin) {
+        return Promise.reject(new Error("La identidad de BTP no contiene un login válido."));
+      }
+
+      const sSafeLogin = sNormalizedLogin.replace(/'/g, "''");
+      return this._readOData(this.getOwnerComponent().getModel(), "/User", {
+        urlParameters: {
+          "$select": "userId,username,status",
+          "$filter": `username eq '${sSafeLogin}' or userId eq '${sSafeLogin}'`,
+          "$top": "2"
+        }
+      }).then(oData => {
+        const aUsers = Array.isArray(oData?.results) ? oData.results : [];
+        const sLoginLower = sNormalizedLogin.toLowerCase();
+        const oUser = aUsers.find(oCandidate =>
+          String(oCandidate?.username || "").toLowerCase() === sLoginLower
+        ) || aUsers.find(oCandidate =>
+          String(oCandidate?.userId || "").toLowerCase() === sLoginLower
+        );
+
+        if (!oUser?.userId) {
+          throw new Error("No se encontró un usuario de SuccessFactors para " + sNormalizedLogin + ".");
+        }
+        if (oUser.status && oUser.status !== "t") {
+          throw new Error("El usuario " + sNormalizedLogin + " está inactivo en SuccessFactors.");
+        }
+
+        return oUser;
+      });
+    },
+
+    // Detecta el username logueado a través de la API de SAP BTP, lo convierte
+    // al userId real de SuccessFactors y continúa con la autorización por grupos.
     getUserInfo: function () {
       const that = this;
       const UseroModel = new JSONModel();
 
-      const fnContinueWithUser = function (userId) {
-        UseroModel.setProperty("/firstname", userId);
+      const fnContinueWithUser = function (oSuccessFactorsUser) {
+        const sUserId = String(oSuccessFactorsUser.userId);
+        const sUsername = oSuccessFactorsUser.username || UseroModel.getProperty("/name") || "";
+
+        UseroModel.setProperty("/loginName", UseroModel.getProperty("/name") || sUsername);
+        UseroModel.setProperty("/username", sUsername);
+        UseroModel.setProperty("/userId", sUserId);
+        // Se conserva por compatibilidad con usos existentes del modelo.
+        UseroModel.setProperty("/firstname", sUserId);
         that.getOwnerComponent().setModel(UseroModel, "user");
 
         // La autorización depende del grupo dinámico. La empresa laboral no es
         // obligatoria para administradores externos y no debe bloquear el acceso.
-        that.getDataUser(userId);
+        that.getDataUser(sUserId);
       };
-      //////////
-      //fnContinueWithUser("exgisella");
-      //return;
-      //exgisella
-      // Diaco
-      //Operativo: 60001016
-      // Administrativo: 60000778
-      // No autorizado: 50001956
-      //Cyrgo
-      //Adminstrativo: 1039458159
-      //Operativo: 10189776
+      // La vista previa no tiene approuter ni API de usuario de BTP.
+      // Usa una identidad local y conserva la validación real de grupos en SSFF.
+      const sHostname = window.location.hostname.toLowerCase();
+      const bLocalPreview = ["localhost", "127.0.0.1", "[::1]"].includes(sHostname)
+        || sHostname.endsWith(".applicationstudio.cloud.sap");
+      const url = this.getBaseURL() + (bLocalPreview
+        ? "/localService/currentUser.json"
+        : "/user-api/currentUser");
+      UseroModel.attachRequestCompleted(async function (oEvent) {
+        if (oEvent.getParameter("success") === false) {
+          return;
+        }
 
-      //aprendiz
-      //[[FIRMA_EMPLEADO]]
-
-      const url = this.getBaseURL() + "/user-api/currentUser";
-      UseroModel.attachRequestCompleted(function () {
-        const sUserId = UseroModel.getProperty("/name");
-        if (!sUserId) {
+        const sLoginName = UseroModel.getProperty("/name");
+        if (!sLoginName) {
           that._showInitialPreloadError(
             "Error cargando usuario",
             "La API de usuario no devolvió un identificador válido."
           );
           return;
         }
-        fnContinueWithUser(sUserId);
+
+        try {
+          const oSuccessFactorsUser = await that._resolveSuccessFactorsUser(sLoginName);
+          fnContinueWithUser(oSuccessFactorsUser);
+        } catch (oError) {
+          that.oGlobalBusyDialog.close();
+          that._showInitialPreloadError(
+            "Error identificando usuario",
+            "BTP reconoció el inicio de sesión, pero no se pudo obtener el userId en SuccessFactors.",
+            oError
+          );
+        }
       });
 
       UseroModel.attachRequestFailed(function (oError) {
@@ -985,7 +1038,8 @@ sap.ui.define([
 
     // Datos personales básicos del usuario.
     getUserProfile: function (userId) {
-      return this._readOData(this.getOwnerComponent().getModel(), "/User('" + userId + "')", {
+      const sSafeUserId = String(userId).replace(/'/g, "''");
+      return this._readOData(this.getOwnerComponent().getModel(), "/User('" + sSafeUserId + "')", {
         urlParameters: { "$select": "userId,displayName,gender,custom02" }
       });
     },
@@ -1163,15 +1217,8 @@ sap.ui.define([
           const oVisibleTiles = new Set(aVisibleTileIds);
           aTileIds.forEach(sId => that.byId(sId)?.setVisible(oVisibleTiles.has(sId)));
 
-          // Grid reserva huecos para controles invisibles; se reconstruye en orden.
-          const oGrid = that.byId("gridItems");
-          if (oGrid) {
-            oGrid.removeAllContent();
-            aVisibleTileIds.forEach(sId => {
-              const oTile = that.byId(sId);
-              if (oTile) oGrid.addContent(oTile);
-            });
-          }
+          that._allowedDocumentIds = oVisibleTiles;
+          that.onDocumentSearch();
 
           that._completeInitialPreload(true);
         },
@@ -2608,7 +2655,10 @@ sap.ui.define([
     // Actualiza el saludo ("Buenos días/tardes/noches, [Nombre]") en el banner superior.
     updateGreeting: function () {
       const oUserModel   = this.getOwnerComponent().getModel("user");
-      const sDisplayName = oUserModel?.getProperty("/displayName") || oUserModel?.getProperty("/firstname") || "";
+      const sDisplayName = oUserModel?.getProperty("/displayName")
+        || oUserModel?.getProperty("/username")
+        || oUserModel?.getProperty("/name")
+        || "";
       uiHelpers.updateGreeting(this.getView(), sDisplayName);
     },
 
@@ -2630,24 +2680,60 @@ sap.ui.define([
     // Cada entrada tiene el id del control, el título y palabras clave para la búsqueda.
     _getDocumentSearchCards: function () {
       return [
-        { id: "customListItemKitRetiro", title: "Kit de Retiro", desc: "Gestionar documentos de retiro", aliases: "retiro kit ex colaborador" },
-        { id: "customListItemCompromisoEtica", title: "Compromiso con la Ética", desc: "Declaración de principios éticos", aliases: "compromiso etica declaracion principios" },
-        { id: "customListItemDatosPersonales", title: "Autorización Datos Personales", desc: "Gestión de política de datos", aliases: "autorizacion datos personales politica privacidad" },
-        { id: "customListItemProtocoloRecibo", title: "Protocolo Reglamento Interno", desc: "Recibo de reglamento interno", aliases: "protocolo recibo reglamento interno" },
-        { id: "customListItemNoDeclarante", title: "Manifestación No Declarante", desc: "Declaración tributaria", aliases: "manifestacion no declarante declaracion tributaria" },
-        { id: "customListItemAutorizacionDescuento", title: "Autorización de Descuento", desc: "Gestión de deducciones", aliases: "autorizacion descuento deduccion deducciones" },
-        { id: "customListItemSolicitudDeduccionesRetencion", title: "Deducciones de Retención", desc: "Solicitud de retenciones", aliases: "solicitud deducciones retencion retenciones fuente" },
-        { id: "customListItemBeneficios", title: "Beneficios Extralegales", desc: "Declaración política de beneficios", aliases: "beneficios extralegales politica" },
-        { id: "customListItemContratoTerminoFijo", title: "Contrato Término Fijo", desc: "Documentación contrato fijo", aliases: "contrato a termino fijo documentacion" },
-        { id: "customListItemContratoTerminoIndef", title: "Contrato Término Indefinido", desc: "Documentación contrato indefinido", aliases: "contrato a termino indefinido documentacion" },
-        { id: "customListItemContratoAprendizajeLectivo", title: "Aprendizaje Etapa Lectiva", desc: "Contrato de aprendizaje lectivo", aliases: "contrato aprendizaje etapa lectiva" },
-        { id: "customListItemContratoAprendizajeProductivo", title: "Aprendizaje Etapa Productiva", desc: "Contrato de aprendizaje productivo", aliases: "contrato aprendizaje etapa productiva" },
-        { id: "customListItemContratoIntegral", title: "Contrato Indefinido Integral", desc: "Documentación contrato integral", aliases: "contrato indefinido integral documentacion" },
-        { id: "customListItemOtroSiAlimentacion10", title: "Otro Sí - Alim. 10.000", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 10000 diez mil 10 000" },
-        { id: "customListItemOtroSiAlimentacion11", title: "Otro Sí - Alim. 11.500", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 11500 once mil quinientos 11 500" },
-        { id: "customListItemOtroSiAlimentacion15", title: "Otro Sí - Alim. 15.000", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 15000 quince mil 15 000" },
-        { id: "customListItemOtroSiRodamiento", title: "Otro Sí - Rodamiento", desc: "Auxilio de rodamiento", aliases: "otro si contrato trabajo auxilio rodamiento" }
+        { group: "offboarding", id: "customListItemKitRetiro", title: "Kit de Retiro", desc: "Gestionar documentos de retiro", aliases: "retiro kit ex colaborador" },
+        { group: "onboarding", id: "customListItemCompromisoEtica", title: "Compromiso con la Ética", desc: "Declaración de principios éticos", aliases: "compromiso etica declaracion principios" },
+        { group: "onboarding", id: "customListItemDatosPersonales", title: "Autorización Datos Personales", desc: "Gestión de política de datos", aliases: "autorizacion datos personales politica privacidad" },
+        { group: "onboarding", id: "customListItemProtocoloRecibo", title: "Protocolo Reglamento Interno", desc: "Recibo de reglamento interno", aliases: "protocolo recibo reglamento interno" },
+        { group: "onboarding", id: "customListItemNoDeclarante", title: "Manifestación No Declarante", desc: "Declaración tributaria", aliases: "manifestacion no declarante declaracion tributaria" },
+        { group: "onboarding", id: "customListItemAutorizacionDescuento", title: "Autorización de Descuento", desc: "Gestión de deducciones", aliases: "autorizacion descuento deduccion deducciones" },
+        { group: "onboarding", id: "customListItemSolicitudDeduccionesRetencion", title: "Deducciones de Retención", desc: "Solicitud de retenciones", aliases: "solicitud deducciones retencion retenciones fuente" },
+        { group: "onboarding", id: "customListItemBeneficios", title: "Beneficios Extralegales", desc: "Declaración política de beneficios", aliases: "beneficios extralegales politica" },
+        { group: "contracts", id: "customListItemContratoTerminoFijo", title: "Contrato Término Fijo", desc: "Documentación contrato fijo", aliases: "contrato a termino fijo documentacion" },
+        { group: "contracts", id: "customListItemContratoTerminoIndef", title: "Contrato Término Indefinido", desc: "Documentación contrato indefinido", aliases: "contrato a termino indefinido documentacion" },
+        { group: "contracts", id: "customListItemContratoAprendizajeLectivo", title: "Aprendizaje Etapa Lectiva", desc: "Contrato de aprendizaje lectivo", aliases: "contrato aprendizaje etapa lectiva" },
+        { group: "contracts", id: "customListItemContratoAprendizajeProductivo", title: "Aprendizaje Etapa Productiva", desc: "Contrato de aprendizaje productivo", aliases: "contrato aprendizaje etapa productiva" },
+        { group: "contracts", id: "customListItemContratoIntegral", title: "Contrato Indefinido Integral", desc: "Documentación contrato integral", aliases: "contrato indefinido integral documentacion" },
+        { group: "onboarding", id: "customListItemOtroSiAlimentacion10", title: "Otro Sí - Alim. 10.000", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 10000 diez mil 10 000" },
+        { group: "onboarding", id: "customListItemOtroSiAlimentacion11", title: "Otro Sí - Alim. 11.500", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 11500 once mil quinientos 11 500" },
+        { group: "onboarding", id: "customListItemOtroSiAlimentacion15", title: "Otro Sí - Alim. 15.000", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 15000 quince mil 15 000" },
+        { group: "onboarding", id: "customListItemOtroSiRodamiento", title: "Otro Sí - Rodamiento", desc: "Auxilio de rodamiento", aliases: "otro si contrato trabajo auxilio rodamiento" }
       ];
+    },
+
+    _getDocumentGroups: function () {
+      return [
+        { key: "contracts", title: "Contratos" },
+        { key: "onboarding", title: "Ingresos" },
+        { key: "offboarding", title: "Retiros" }
+      ];
+    },
+
+    // Reconstruye cada grupo para que los documentos ocultos no dejen huecos.
+    // Los contadores reflejan solamente los documentos permitidos que se muestran.
+    _refreshDocumentGroups: function () {
+      const aCards = this._getDocumentSearchCards();
+      const oHiddenCards = this.byId("documentHiddenCards");
+      oHiddenCards?.removeAllItems();
+      let iTotal = 0;
+      this._getDocumentGroups().forEach(oGroup => {
+        const oGrid = this.byId(oGroup.key + "Grid");
+        if (!oGrid) return;
+        oGrid.removeAllContent();
+        aCards.filter(oCard => oCard.group === oGroup.key).forEach(oCard => {
+          const oItem = this.byId(oCard.id);
+          if (!oItem) return;
+          if (oItem.getVisible()) {
+            oGrid.addContent(oItem);
+          } else {
+            oHiddenCards?.addItem(oItem);
+          }
+        });
+        const iCount = oGrid.getContent().length;
+        iTotal += iCount;
+        this.byId(oGroup.key + "Section")?.setVisible(iCount > 0);
+        this.byId(oGroup.key + "Count")?.setText(iCount + (iCount === 1 ? " documento" : " documentos"));
+      });
+      return iTotal;
     },
 
     // Quita tildes, pasa a minúsculas y elimina espacios extra, para comparar texto sin importar la escritura.
@@ -2675,8 +2761,6 @@ sap.ui.define([
         ?? "";
       const sQuery = this._normalizeSearchText(sValue);
       const aCards = this._getDocumentSearchCards();
-      const oGrid      = this.byId("gridItems");
-      const oNoResults = this.byId("documentNoResults");
       const bHasQuery  = Boolean(sQuery);
 
       [oMainSearch, oHeaderSearch, oMobileSearch].forEach(oField => {
@@ -2688,56 +2772,19 @@ sap.ui.define([
         oField.toggleStyleClass("headerSearchFieldActive", bHasQuery);
       });
 
-      if (!oGrid) return;
-
-      // Guarda el estado original del grid la primera vez que se usa el buscador
-      if (sQuery && !this._documentSearchBaseState) {
-        const aCurrentContent = oGrid.getContent();
-        this._documentSearchBaseState = {};
-        aCards.forEach(oCard => {
-          const oItem = this.byId(oCard.id);
-          if (oItem) {
-            this._documentSearchBaseState[oCard.id] = {
-              inGrid:  aCurrentContent.includes(oItem),
-              visible: oItem.getVisible()
-            };
-          }
-        });
-      }
-
-      // Si se borra el texto, restaura el grid a su estado original
-      if (!sQuery) {
-        if (this._documentSearchBaseState) {
-          oGrid.removeAllContent();
-          aCards.forEach(oCard => {
-            const oItem  = this.byId(oCard.id);
-            const oState = this._documentSearchBaseState[oCard.id];
-            if (oItem && oState?.inGrid && oState.visible) {
-              oItem.setVisible(true);
-              oGrid.addContent(oItem);
-            }
-          });
-          this._documentSearchBaseState = null;
-        }
-        oNoResults?.setVisible(false);
-        return;
-      }
-
-      // Muestra solo los tiles que coinciden con la búsqueda
-      oGrid.removeAllContent();
+      const oAllowedIds = this._allowedDocumentIds || new Set();
+      const aGroups = this._getDocumentGroups();
       aCards.forEach(oCard => {
-        const oItem  = this.byId(oCard.id);
-        const oState = this._documentSearchBaseState?.[oCard.id];
-        if (!oItem || !oState?.inGrid || !oState.visible) return;
-
-        const sSearchText = this._normalizeSearchText([oCard.title, oCard.desc, oCard.aliases].join(" "));
-        if (sSearchText.includes(sQuery)) {
-          oItem.setVisible(true);
-          oGrid.addContent(oItem);
-        }
+        const oItem = this.byId(oCard.id);
+        if (!oItem) return;
+        const sGroupTitle = aGroups.find(oGroup => oGroup.key === oCard.group)?.title || "";
+        const sSearchText = this._normalizeSearchText(
+          [oCard.title, oCard.desc, oCard.aliases, sGroupTitle].join(" ")
+        );
+        oItem.setVisible(oAllowedIds.has(oCard.id) && (!sQuery || sSearchText.includes(sQuery)));
       });
-
-      oNoResults?.setVisible(oGrid.getContent().length === 0);
+      const iVisibleCount = this._refreshDocumentGroups();
+      this.byId("documentNoResults")?.setVisible(bHasQuery && iVisibleCount === 0);
     },
 
 
@@ -3079,27 +3126,66 @@ sap.ui.define([
         return;
       }
 
+      let sStage = "recipients";
+      const aSkippedRecipients = [];
+      let iSentCount = 0;
+      let sBatchError = "";
       try {
         this._openDocumentProgress({
           title: "Enviando a DocuSign",
           icon: "sap-icon://signature",
-          text: aSelectedUsers.length > 1
-            ? "Generando " + aSelectedUsers.length + " PDFs para DocuSign..."
-            : "Generando PDF para DocuSign...",
-          detail: "Preparando archivos antes del envío.",
+          text: "Validando correos para DocuSign...",
+          detail: "Comprobando los destinatarios antes de generar los documentos.",
           startPercent: 5,
           maxPercent: 45
         });
 
-        const aDocuments = await oDocusignDocument.generator(this);
+        const mRecipients = new Map();
+        const aEligibleUsers = [];
+        for (const oUser of aSelectedUsers) {
+          try {
+            const oRecipient = await CpiService.resolveDocusignRecipient(oUser);
+            if (oUser.userId) mRecipients.set(oUser.userId, oRecipient);
+            aEligibleUsers.push(oUser);
+          } catch (oError) {
+            if (!["MISSING_SIGNER_EMAIL", "PERSONAL_EMAIL_LOOKUP_FAILED"].includes(oError?.code)) {
+              throw oError;
+            }
+            aSkippedRecipients.push(oError.message);
+          }
+        }
+        if (!aEligibleUsers.length) return;
+
+        sStage = "pdf";
+        this._updateDocumentProgress(10,
+          aEligibleUsers.length > 1
+            ? "Generando " + aEligibleUsers.length + " PDFs para DocuSign..."
+            : "Generando PDF para DocuSign...",
+          aSkippedRecipients.length
+            ? aSkippedRecipients.length === 1
+              ? "Se omitió 1 colaborador sin correo disponible."
+              : "Se omitieron " + aSkippedRecipients.length + " colaboradores sin correo disponible."
+            : "Preparando archivos antes del envío.");
+        const aDocuments = await oDocusignDocument.generator(this, aEligibleUsers);
 
         if (!Array.isArray(aDocuments) || aDocuments.length === 0) {
           MessageToast.show("Seleccione al menos un colaborador.");
           return;
         }
 
+        // Comprueba todos los payloads antes del primer envío y reutiliza los correos validados.
+        sStage = "payload";
+        const aPayloads = [];
+        for (const oDocument of aDocuments) {
+          aPayloads.push(await CpiService.buildDocusignPayload(
+            oDocument,
+            oDocusignDocument.documentType,
+            mRecipients.get(oDocument.user?.userId)
+          ));
+        }
         this._stopDocumentProgressPulse();
 
+        sStage = "send";
         for (let i = 0; i < aDocuments.length; i++) {
           const oDocument = aDocuments[i];
           const iCurrent = i + 1;
@@ -3114,11 +3200,8 @@ sap.ui.define([
             i + "/" + aDocuments.length
           );
 
-          const oPayload = await CpiService.buildDocusignPayload(
-            oDocument,
-            oDocusignDocument.documentType
-          );
-          const oCpiResponse = await CpiService.sendTerminoFijoToCPI(oPayload);
+          const oCpiResponse = await CpiService.sendTerminoFijoToCPI(aPayloads[i]);
+          iSentCount++;
           console.log("Respuesta CPI DocuSign " + oDocusignDocument.documentType + ":", oCpiResponse);
 
           this._updateDocumentProgress(
@@ -3132,16 +3215,40 @@ sap.ui.define([
         this._updateDocumentProgress(100, "Envío completado.", "", "100%");
         await this._waitDocumentProgressCloseDelay(350);
 
-        MessageToast.show(
-          aDocuments.length > 1
-            ? aDocuments.length + " documentos enviados a DocuSign correctamente."
-            : "Documento enviado a DocuSign correctamente."
-        );
+        if (!aSkippedRecipients.length) {
+          MessageToast.show(
+            aDocuments.length > 1
+              ? aDocuments.length + " documentos enviados a DocuSign correctamente."
+              : "Documento enviado a DocuSign correctamente."
+          );
+        }
       } catch (oError) {
-        console.error("No se pudo enviar el documento a DocuSign:", oError);
-        MessageToast.show("No se pudo enviar el documento a DocuSign. Inténtalo nuevamente.");
+        console.error("No se pudo enviar el documento a DocuSign:", { etapa: sStage, error: oError });
+        const mStageMessages = {
+          recipients: "No se pudieron verificar los correos para DocuSign. Inténtalo nuevamente.",
+          pdf: "No se pudo generar el PDF para DocuSign. Inténtalo nuevamente.",
+          payload: "No se pudo preparar el documento para DocuSign. Inténtalo nuevamente.",
+          send: "No se pudo enviar el documento a DocuSign. Inténtalo nuevamente."
+        };
+        const bEmailError = ["MISSING_SIGNER_EMAIL", "PERSONAL_EMAIL_LOOKUP_FAILED"].includes(oError?.code);
+        sBatchError = bEmailError ? oError.message : mStageMessages[sStage];
+        if (!aSkippedRecipients.length) {
+          MessageToast.show(sBatchError, bEmailError ? { duration: 8000 } : undefined);
+        }
       } finally {
         this._closeDocumentProgress();
+        if (aSkippedRecipients.length) {
+          const sSentSummary = iSentCount === 0
+            ? "No se envió ningún documento."
+            : iSentCount === 1
+              ? "1 documento enviado a DocuSign correctamente."
+              : iSentCount + " documentos enviados a DocuSign correctamente.";
+          MessageBox.warning(
+            sSentSummary + (sBatchError ? "\n\n" + sBatchError : "") +
+            "\n\nColaboradores omitidos:\n\n" + aSkippedRecipients.join("\n\n"),
+            { title: "Resultado del envío a DocuSign" }
+          );
+        }
       }
     },
 

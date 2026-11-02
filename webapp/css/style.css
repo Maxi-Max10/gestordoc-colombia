@@ -3802,3 +3802,125 @@ html.gdThemeTransitionReady .card-horizontal {
 @media (max-width: 600px) {
   .companyNitOnlyContent { padding: 1rem !important; }
 }
+
+/* Documentos agrupados por proceso laboral */
+.documentGroups {
+  padding: 0 calc(var(--page-gutter) + .5rem) 2rem;
+  box-sizing: border-box;
+  gap: 1.25rem;
+}
+.documentGroups > .sapMFlexItem,
+.documentGroupHeading,
+.documentGroupHeader > .sapMFlexItem:last-child {
+  min-width: 0;
+}
+.documentGroup {
+  --card-color: #2f6fd6;
+  --card-color-strong: #1f55b5;
+  --group-tint: #edf3ff;
+  border: 1px solid #dce5ef;
+  border-top: 3px solid var(--card-color);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(25, 48, 76, .04);
+  padding: 1.2rem .5rem .5rem;
+  box-sizing: border-box;
+}
+.documentGroup-onboarding {
+  --card-color: #138477;
+  --card-color-strong: #0d685e;
+  --group-tint: #e8f6f1;
+}
+.documentGroup-offboarding {
+  --card-color: #bd5043;
+  --card-color-strong: #a13d32;
+  --group-tint: #fcf0ed;
+}
+.documentGroupHeader {
+  gap: .85rem;
+  padding: 0 .75rem 1rem;
+}
+.documentGroupIconBox {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  background: var(--group-tint);
+  border-radius: 10px;
+}
+.documentGroupIcon {
+  color: var(--card-color) !important;
+  font-size: 1.25rem !important;
+}
+.documentGroupTitleRow { gap: .65rem; }
+.documentGroupTitle {
+  margin: 0 !important;
+  color: #18304f !important;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+}
+.documentGroupCount {
+  border-radius: 6px;
+  padding: .2rem .5rem;
+  color: var(--card-color-strong) !important;
+  background: var(--group-tint);
+  font-size: .72rem !important;
+  font-weight: 600 !important;
+}
+.documentGroupDescription {
+  margin-top: .25rem;
+  font-size: .8rem !important;
+  line-height: 1.4 !important;
+  color: #607189 !important;
+}
+.documentGroupGrid {
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+.documentGroupGrid .sapUiRespGridHiddenPlaceholder { display: none !important; }
+.documentGroup .card-horizontal {
+  height: 96px !important;
+  min-height: 96px !important;
+  box-shadow: none !important;
+  background: #fff !important;
+}
+.documentGroup .card-horizontal:hover {
+  border-color: var(--card-color) !important;
+  box-shadow: 0 4px 12px rgba(25, 48, 76, .09) !important;
+}
+.documentGroup .card-horizontal:focus-visible {
+  outline: 2px solid var(--card-color) !important;
+  outline-offset: 2px;
+}
+.documentGroup .card-title { font-size: .83rem !important; }
+.documentGroup .card-desc { font-size: .73rem !important; }
+.gdDarkMode .documentGroup {
+  background: #101b2b;
+  border-color: #2b3d54;
+  border-top-color: var(--card-color);
+  box-shadow: none;
+  --group-tint: #1c304d;
+}
+.gdDarkMode .documentGroup-onboarding { --group-tint: #163832; }
+.gdDarkMode .documentGroup-offboarding { --group-tint: #3b2629; }
+.gdDarkMode .documentGroupTitle { color: #eef5ff !important; }
+.gdDarkMode .documentGroupDescription { color: #aebfd4 !important; }
+.gdDarkMode .documentGroupCount,
+.gdDarkMode .documentGroupIcon { color: #a6c6ff !important; }
+.gdDarkMode .documentGroup-onboarding .documentGroupCount,
+.gdDarkMode .documentGroup-onboarding .documentGroupIcon { color: #8dddd0 !important; }
+.gdDarkMode .documentGroup-offboarding .documentGroupCount,
+.gdDarkMode .documentGroup-offboarding .documentGroupIcon { color: #ffb7aa !important; }
+.gdDarkMode .documentGroup .card-horizontal { background: #121d31 !important; }
+@media (max-width: 600px) {
+  .documentGroups { padding: 0 var(--page-gutter) 1.25rem; gap: 1rem; }
+  .documentGroup { padding: 1rem .25rem .25rem; }
+  .documentGroupHeader { padding: 0 .5rem .9rem; gap: .65rem; }
+  .documentGroupIconBox { width: 2.25rem; height: 2.25rem; flex-basis: 2.25rem; }
+  .documentGroupTitle { font-size: 1.05rem !important; }
+  .documentGroupTitleRow { gap: .4rem; }
+  .documentGroupDescription { font-size: .75rem !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .documentGroup .card-horizontal { transition: none; }
+  .documentGroup .card-horizontal:hover { transform: none; }
+}

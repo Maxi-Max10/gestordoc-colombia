@@ -34,7 +34,9 @@ sap.ui.define([
                 throw new Error("No se pudieron cargar las bibliotecas PDF/Canvas requeridas.");
             }
 
-            const aUsers = oController.getSelectedUsers();
+            const aUsers = Array.isArray(oOptions.selectedUsers)
+                ? oOptions.selectedUsers
+                : oController.getSelectedUsers();
             if (aUsers.length === 0) {
                 MessageToast.show("Seleccione al menos un colaborador.");
                 return;
