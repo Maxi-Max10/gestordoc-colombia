@@ -135,6 +135,10 @@ sap.ui.define([
             "[[Fecha]]":     data.localDate     || "",
             "[[FechaMayus]]": data.slocalDateMayus || "",
             "[[FechaLarga]]": data.localDateLong || "",
+            "[[DiaFirma]]":   data.fechaFirma?.day || "",
+            "[[MesFirma]]":   data.fechaFirma?.month || "",
+            "[[MesFirmaMayus]]": data.fechaFirma?.month?.toLocaleUpperCase("es-CO") || "",
+            "[[AnioFirma]]":  data.fechaFirma?.year || "",
             "[[FechaCert]]": data.localDate     || "",  // Alias que usan los certificados laborales
 
             // Une ciudad + fecha en un solo placeholder:

@@ -303,6 +303,106 @@
                                     </HBox>
                                 </CustomListItem>
                                 <CustomListItem
+                                    id="customListItemOtroSiProgramaMetas"
+                                    class="customListItem card-horizontal"
+                                    type="Active"
+                                    press="onOtroSiProgramaMetasPress"
+                                    visible="false"
+                                >
+                                    <HBox width="100%" height="100%" class="card-hbox">
+                                        <VBox width="80px" height="100%" class="card-icon-box">
+                                            <core:Icon src="sap-icon://goal" class="card-icon" />
+                                        </VBox>
+                                        <VBox width="auto" height="100%" class="card-content-box">
+                                            <Text text="Otro Sí - Programa Metas" class="card-title" />
+                                            <Text text="Bonificación del Programa Metas" class="card-desc" />
+                                        </VBox>
+                                        <VBox width="24px" height="100%" justifyContent="Center" alignItems="End" class="card-arrow-box">
+                                            <core:Icon src="sap-icon://navigation-right-arrow" class="card-arrow" />
+                                        </VBox>
+                                    </HBox>
+                                </CustomListItem>
+                                <CustomListItem
+                                    id="customListItemOtroSiAlimentacionOficinas"
+                                    class="customListItem card-horizontal"
+                                    type="Active"
+                                    press="onOtroSiAlimentacionOficinasPress"
+                                    visible="false"
+                                >
+                                    <HBox width="100%" height="100%" class="card-hbox">
+                                        <VBox width="80px" height="100%" class="card-icon-box">
+                                            <core:Icon src="sap-icon://building" class="card-icon" />
+                                        </VBox>
+                                        <VBox width="auto" height="100%" class="card-content-box">
+                                            <Text text="Otro Sí - Alimentación Oficinas" class="card-title" />
+                                            <Text text="Auxilio de alimentación para oficinas" class="card-desc" />
+                                        </VBox>
+                                        <VBox width="24px" height="100%" justifyContent="Center" alignItems="End" class="card-arrow-box">
+                                            <core:Icon src="sap-icon://navigation-right-arrow" class="card-arrow" />
+                                        </VBox>
+                                    </HBox>
+                                </CustomListItem>
+                                <CustomListItem
+                                    id="customListItemOtroSiAlimentacionSucursales"
+                                    class="customListItem card-horizontal"
+                                    type="Active"
+                                    press="onOtroSiAlimentacionSucursalesPress"
+                                    visible="false"
+                                >
+                                    <HBox width="100%" height="100%" class="card-hbox">
+                                        <VBox width="80px" height="100%" class="card-icon-box">
+                                            <core:Icon src="sap-icon://meal" class="card-icon" />
+                                        </VBox>
+                                        <VBox width="auto" height="100%" class="card-content-box">
+                                            <Text text="Otro Sí - Alimentación Sucursales" class="card-title" />
+                                            <Text text="Auxilio mensual de alimentación para sucursales" class="card-desc" />
+                                        </VBox>
+                                        <VBox width="24px" height="100%" justifyContent="Center" alignItems="End" class="card-arrow-box">
+                                            <core:Icon src="sap-icon://navigation-right-arrow" class="card-arrow" />
+                                        </VBox>
+                                    </HBox>
+                                </CustomListItem>
+                                <CustomListItem
+                                    id="customListItemOtroSiSalarioVariable"
+                                    class="customListItem card-horizontal"
+                                    type="Active"
+                                    press="onOtroSiSalarioVariablePress"
+                                    visible="false"
+                                >
+                                    <HBox width="100%" height="100%" class="card-hbox">
+                                        <VBox width="80px" height="100%" class="card-icon-box">
+                                            <core:Icon src="sap-icon://money-bills" class="card-icon" />
+                                        </VBox>
+                                        <VBox width="auto" height="100%" class="card-content-box">
+                                            <Text text="Otro Sí - Salario Variable" class="card-title" />
+                                            <Text text="Ratificación del esquema de remuneración mixta" class="card-desc" />
+                                        </VBox>
+                                        <VBox width="24px" height="100%" justifyContent="Center" alignItems="End" class="card-arrow-box">
+                                            <core:Icon src="sap-icon://navigation-right-arrow" class="card-arrow" />
+                                        </VBox>
+                                    </HBox>
+                                </CustomListItem>
+                                <CustomListItem
+                                    id="customListItemOtroSiMovilizacion"
+                                    class="customListItem card-horizontal"
+                                    type="Active"
+                                    press="onOtroSiMovilizacionPress"
+                                    visible="false"
+                                >
+                                    <HBox width="100%" height="100%" class="card-hbox">
+                                        <VBox width="80px" height="100%" class="card-icon-box">
+                                            <core:Icon src="sap-icon://car-rental" class="card-icon" />
+                                        </VBox>
+                                        <VBox width="auto" height="100%" class="card-content-box">
+                                            <Text text="Otro Sí - Movilización" class="card-title" />
+                                            <Text text="Auxilio extralegal de movilización" class="card-desc" />
+                                        </VBox>
+                                        <VBox width="24px" height="100%" justifyContent="Center" alignItems="End" class="card-arrow-box">
+                                            <core:Icon src="sap-icon://navigation-right-arrow" class="card-arrow" />
+                                        </VBox>
+                                    </HBox>
+                                </CustomListItem>
+                                <CustomListItem
                                     id="customListItemCompromisoEtica"
                                     class="customListItem card-horizontal"
                                     type="Active"
@@ -507,7 +607,7 @@
                     id="employeeDialog"
                     title=""
                     beforeOpen="onBeforeOpenDialog"
-                    afterOpen="onAfterOpenDialog"
+                    beforeClose="onBeforeCloseDialog"
                     afterClose="onAfterCloseDialog"
                     contentWidth="58rem"
                     contentHeight="auto"
@@ -526,7 +626,7 @@
                                         class="employeeDialogTitle"
                                     />
                                     <Text
-                                        text="Seleccione colaboradores para generar los documentos correspondientes."
+                                        text="{= ${view>/EmployeeTableLoading} ? 'Cargando colaboradores…' : 'Seleccione colaboradores para generar los documentos correspondientes.' }"
                                         class="employeeDialogSubtitle"
                                     />
                                 </VBox>
@@ -574,6 +674,9 @@
                         <Table
                             id="idUserTable"
                             class="customTable"
+                            busy="{view>/EmployeeTableLoading}"
+                            busyIndicatorDelay="0"
+                            noDataText="{view>/EmployeeTableMessage}"
                             growing="true"
                             growingThreshold="40"
                             growingScrollToLoad="false"
@@ -616,7 +719,7 @@
                             press="onDownloadPDF"
                             class="wordButtonCustom"
                             type="Emphasized"
-                            enabled="{view>/EmpJobLoaded}"
+                            enabled="{view>/EmployeeTableReady}"
                         />
                         <Button
                             id="pdfDataInfo"
@@ -626,7 +729,7 @@
                             press="onDownloadPDF"
                             class="pdfButtonCustom"
                             type="Accept"
-                            enabled="{view>/EmpJobLoaded}"
+                            enabled="{view>/EmployeeTableReady}"
                         />
                         <Button
                             id="docusignDataInfo"
@@ -637,7 +740,7 @@
                             press="onSendToDocusign"
                             class="docusignButtonCustom"
                             type="Transparent"
-                            enabled="{view>/EmpJobLoaded}"
+                            enabled="{view>/EmployeeTableReady}"
                         />
                     </buttons>
                 </Dialog>

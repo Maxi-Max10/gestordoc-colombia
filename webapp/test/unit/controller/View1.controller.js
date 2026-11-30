@@ -14,6 +14,36 @@ sap.ui.define([
 ], function (Controller, CustomListItem, VBox, Text, SearchField, Grid, MessageToast, MessageBox, CpiService, contratoTerminoFijo, contratoIndefIntegral) {
   "use strict";
 
+  QUnit.module("Paginación de colaboradores");
+
+  QUnit.test("Consulta la continuación de SuccessFactors con los filtros originales", async function (assert) {
+    const oController = new Controller();
+    const aCalls = [];
+    const oModel = {
+      read(sPath, mOptions) {
+        aCalls.push({ path: sPath, params: mOptions.urlParameters });
+        if (aCalls.length === 1) {
+          mOptions.success({
+            results: [{ userId: "primero" }],
+            __next: "https://successfactors.example/odata/v2/User?$skiptoken=parte%2Bdos%3D"
+          });
+        } else {
+          mOptions.success({ results: [{ userId: "segundo" }] });
+        }
+      }
+    };
+    const mFilter = { "$filter": "status eq 't'", "$select": "userId,custom02" };
+
+    const oData = await oController._readEmployeePages(oModel, mFilter);
+
+    assert.deepEqual(oData.results.map(user => user.userId), ["primero", "segundo"]);
+    assert.deepEqual(aCalls, [
+      { path: "/User", params: mFilter },
+      { path: "/User", params: { ...mFilter, "$skiptoken": "parte+dos=" } }
+    ]);
+    oController.destroy();
+  });
+
   QUnit.module("Grupos y búsqueda de documentos", {
     beforeEach: function () {
       this.controller = new Controller();
@@ -51,32 +81,32 @@ sap.ui.define([
 
   QUnit.test("Oculta los documentos hasta conocer los permisos", function (assert) {
     this.search("");
-    assert.strictEqual(this.controls.documentHiddenCards.getItems().length, 17);
+    assert.strictEqual(this.controls.documentHiddenCards.getItems().length, 22);
     assert.notOk(this.controls.contractsSection.getVisible());
     assert.notOk(this.controls.onboardingSection.getVisible());
     assert.notOk(this.controls.offboardingSection.getVisible());
   });
 
-  QUnit.test("Distribuye los 17 documentos sin duplicados y actualiza contadores", function (assert) {
+  QUnit.test("Distribuye los 22 documentos sin duplicados y actualiza contadores", function (assert) {
     this.allowAll();
     this.search("");
     assert.strictEqual(this.controls.contractsGrid.getContent().length, 5);
-    assert.strictEqual(this.controls.onboardingGrid.getContent().length, 11);
+    assert.strictEqual(this.controls.onboardingGrid.getContent().length, 16);
     assert.strictEqual(this.controls.offboardingGrid.getContent().length, 1);
     assert.strictEqual(this.controls.contractsCount.getText(), "5 documentos");
     assert.strictEqual(this.controls.offboardingCount.getText(), "1 documento");
     assert.strictEqual(this.controls.documentHiddenCards.getItems().length, 0);
     const aItems = ["contracts", "onboarding", "offboarding"].flatMap(sKey => this.controls[sKey + "Grid"].getContent());
-    assert.strictEqual(new Set(aItems).size, 17);
+    assert.strictEqual(new Set(aItems).size, 22);
   });
 
   QUnit.test("Busca por categoría y sincroniza los tres buscadores", function (assert) {
     this.allowAll();
     this.search("Ingresos");
-    assert.strictEqual(this.controls.onboardingGrid.getContent().length, 11);
+    assert.strictEqual(this.controls.onboardingGrid.getContent().length, 16);
     assert.notOk(this.controls.contractsSection.getVisible());
     assert.notOk(this.controls.offboardingSection.getVisible());
-    assert.strictEqual(this.controls.onboardingCount.getText(), "11 documentos");
+    assert.strictEqual(this.controls.onboardingCount.getText(), "16 documentos");
     ["documentSearch", "headerDocumentSearch", "mobileHeaderDocumentSearch"].forEach(sId => {
       assert.strictEqual(this.controls[sId].getValue(), "Ingresos");
     });
@@ -101,7 +131,7 @@ sap.ui.define([
     assert.strictEqual(this.controls.contractsGrid.getContent().length, 1);
     assert.notOk(this.controls.offboardingSection.getVisible());
     assert.notOk(this.controls.documentNoResults.getVisible());
-    assert.strictEqual(this.controls.documentHiddenCards.getItems().length, 14);
+    assert.strictEqual(this.controls.documentHiddenCards.getItems().length, 19);
   });
 
   QUnit.module("Validación de destinatarios antes de enviar a DocuSign", {

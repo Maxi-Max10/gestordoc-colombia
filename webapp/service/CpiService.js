@@ -12,7 +12,12 @@ sap.ui.define([], function () {
         OTRO_SI_ALIMENTACION_10000: "OTRO_SI_ALIMENTACION_10000",
         OTRO_SI_ALIMENTACION_11500: "OTRO_SI_ALIMENTACION_11500",
         OTRO_SI_ALIMENTACION_15000: "OTRO_SI_ALIMENTACION_15000",
-        OTRO_SI_RODAMIENTO: "OTRO_SI_RODAMIENTO"
+        OTRO_SI_RODAMIENTO: "OTRO_SI_RODAMIENTO",
+        OTRO_SI_PROGRAMA_METAS: "OTRO_SI_PROGRAMA_METAS",
+        OTRO_SI_ALIMENTACION_OFICINAS: "OTRO_SI_ALIMENTACION_OFICINAS",
+        OTRO_SI_ALIMENTACION_SUCURSALES: "OTRO_SI_ALIMENTACION_SUCURSALES",
+        OTRO_SI_SALARIO_VARIABLE: "OTRO_SI_SALARIO_VARIABLE",
+        OTRO_SI_MOVILIZACION: "OTRO_SI_MOVILIZACION"
     };
     const TERM_FIJO_DOCUMENT_TYPE = DOCUMENT_TYPES.CONTRATO_TERMINO_FIJO;
     const PERSONAL_EMAIL_TYPE = "4083";
@@ -26,7 +31,12 @@ sap.ui.define([], function () {
         [DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_10000]: _createDocumentConfig("Otro Sí Alimentación $10.000", "Por favor revisa y firma el otro sí de alimentación por $10.000."),
         [DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_11500]: _createDocumentConfig("Otro Sí Alimentación $11.500", "Por favor revisa y firma el otro sí de alimentación por $11.500."),
         [DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_15000]: _createDocumentConfig("Otro Sí Alimentación $15.000", "Por favor revisa y firma el otro sí de alimentación por $15.000."),
-        [DOCUMENT_TYPES.OTRO_SI_RODAMIENTO]: _createDocumentConfig("Otro Sí Auxilio de Rodamiento", "Por favor revisa y firma el otro sí de auxilio de rodamiento.")
+        [DOCUMENT_TYPES.OTRO_SI_RODAMIENTO]: _createDocumentConfig("Otro Sí Auxilio de Rodamiento", "Por favor revisa y firma el otro sí de auxilio de rodamiento."),
+        [DOCUMENT_TYPES.OTRO_SI_PROGRAMA_METAS]: _createDocumentConfig("Otro Sí - Programa Metas", "Por favor revisa y firma el otro sí del Programa Metas."),
+        [DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_OFICINAS]: _createDocumentConfig("Otro Sí - Alimentación Oficinas", "Por favor revisa y firma el otro sí de alimentación para oficinas."),
+        [DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_SUCURSALES]: _createDocumentConfig("Otro Sí - Alimentación Sucursales", "Por favor revisa y firma el otro sí de alimentación para sucursales."),
+        [DOCUMENT_TYPES.OTRO_SI_SALARIO_VARIABLE]: _createDocumentConfig("Otro Sí - Salario Variable", "Por favor revisa y firma el otro sí de salario variable."),
+        [DOCUMENT_TYPES.OTRO_SI_MOVILIZACION]: _createDocumentConfig("Otro Sí - Movilización", "Por favor revisa y firma el otro sí de auxilio de movilización.")
     };
 
     function _createDocumentConfig(contractType, emailBlurb) {

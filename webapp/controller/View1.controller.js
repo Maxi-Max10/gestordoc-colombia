@@ -12,6 +12,11 @@ sap.ui.define([
   // Lógica específica por tipo de documento (un archivo por cada documento que se puede generar)
   "gestordoccolombia/controller/functions/kitRetiro",
   "gestordoccolombia/controller/functions/otroSiRodamiento",
+  "gestordoccolombia/controller/functions/otroSiProgramaMetas",
+  "gestordoccolombia/controller/functions/otroSiAlimentacionOficinas",
+  "gestordoccolombia/controller/functions/otroSiAlimentacionSucursales",
+  "gestordoccolombia/controller/functions/otroSiSalarioVariable",
+  "gestordoccolombia/controller/functions/otroSiMovilizacion",
   "gestordoccolombia/controller/functions/otroSiAlimentacion15",
   "gestordoccolombia/controller/functions/otroSiAlimentacion11",
   "gestordoccolombia/controller/functions/otroSiAlimentacion10",
@@ -32,7 +37,8 @@ sap.ui.define([
 // El segundo argumento de sap.ui.define es la función que recibe cada módulo cargado,
 // en el mismo orden que el array de arriba.
 ], (Controller, JSONModel, MessageToast, MessageBox, Icon, LibraryLoader, uiHelpers, formatHelpers,
-    kitRetiro, otroSiRodamiento, otroSiAlimentacion15, otroSiAlimentacion11,
+    kitRetiro, otroSiRodamiento, otroSiProgramaMetas, otroSiAlimentacionOficinas,
+    otroSiAlimentacionSucursales, otroSiSalarioVariable, otroSiMovilizacion, otroSiAlimentacion15, otroSiAlimentacion11,
     otroSiAlimentacion10, beneficiosExtralegales, solicitudDeduccionesRetencion,
     compromisoEtica, autorizacionDescuento, datosPersonales, noDeclarante,
     protocoloRecibo, contratoIndefIntegral, contratoTerminoFijo, contratoTerminoIndef, contratoAprendizajeLectivo, contratoAprendizajeProductivo, CpiService) => {
@@ -74,6 +80,26 @@ sap.ui.define([
     otroSiRodamiento: {
       documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_RODAMIENTO,
       generator: (controller, selectedUsers) => otroSiRodamiento.onDownloadPDFOtroSiRodamiento(controller, "docusignDataInfo", { returnPdfDocuments: true, throwErrors: true, selectedUsers })
+    },
+    otroSiProgramaMetas: {
+      documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_PROGRAMA_METAS,
+      generator: (controller, selectedUsers) => otroSiProgramaMetas.onDownloadPDFOtroSiProgramaMetas(controller, "docusignDataInfo", { returnPdfDocuments: true, selectedUsers })
+    },
+    otroSiAlimentacionOficinas: {
+      documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_OFICINAS,
+      generator: (controller, selectedUsers) => otroSiAlimentacionOficinas.onDownloadPDFOtroSiAlimentacionOficinas(controller, "docusignDataInfo", { returnPdfDocuments: true, selectedUsers })
+    },
+    otroSiAlimentacionSucursales: {
+      documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_ALIMENTACION_SUCURSALES,
+      generator: (controller, selectedUsers) => otroSiAlimentacionSucursales.onDownloadPDFOtroSiAlimentacionSucursales(controller, "docusignDataInfo", { returnPdfDocuments: true, selectedUsers })
+    },
+    otroSiSalarioVariable: {
+      documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_SALARIO_VARIABLE,
+      generator: (controller, selectedUsers) => otroSiSalarioVariable.onDownloadPDFOtroSiSalarioVariable(controller, "docusignDataInfo", { returnPdfDocuments: true, selectedUsers })
+    },
+    otroSiMovilizacion: {
+      documentType: CpiService.DOCUMENT_TYPES.OTRO_SI_MOVILIZACION,
+      generator: (controller, selectedUsers) => otroSiMovilizacion.onDownloadPDFOtroSiMovilizacion(controller, "docusignDataInfo", { returnPdfDocuments: true, selectedUsers })
     }
   };
 
@@ -420,6 +446,24 @@ sap.ui.define([
       });
     },
 
+    _readEmployeePages: async function (oModel, mUrlParameters) {
+      const aUsers = [];
+      const oPreviousTokens = new Set();
+      let mPageParameters = mUrlParameters;
+      for (;;) {
+        const oPage = await this._readOData(oModel, "/User", { urlParameters: mPageParameters });
+        aUsers.push(...(oPage?.results || []));
+        if (!oPage?.__next) return { results: aUsers };
+
+        const sSkipToken = new URL(oPage.__next, window.location.origin).searchParams.get("$skiptoken");
+        if (!sSkipToken || oPreviousTokens.has(sSkipToken)) {
+          throw new Error("SuccessFactors devolvió una continuación inválida para la lista de colaboradores.");
+        }
+        oPreviousTokens.add(sSkipToken);
+        mPageParameters = { ...mUrlParameters, "$skiptoken": sSkipToken };
+      }
+    },
+
     _isInactiveDocumentTitle: function (sTitle) {
       return [
         "Kit de Retiro",
@@ -469,7 +513,7 @@ sap.ui.define([
       return oUserModel?.getProperty("/userId") || oUserModel?.getProperty("/firstname") || "";
     },
 
-    _ensureDataForTitle: function (sTitle) {
+    _ensureDataForTitle: function (sTitle, mOptions) {
 
       const needsInactive = this._isInactiveDocumentTitle(sTitle);
       const needsActive   = !needsInactive;
@@ -477,24 +521,20 @@ sap.ui.define([
 
       if (needsActive && !this._activeEmployeesLoaded) {
         const sUserId = this._isSelfServiceUser() ? this._getCurrentUserId() : "";
-        aPromises.push(this.loadEmployees(sUserId ? { userId: sUserId } : undefined));
+        aPromises.push(this.loadEmployees({ ...mOptions, userId: sUserId || undefined }));
       }
       if (needsInactive && !this._inactiveEmployeesLoaded) {
-        aPromises.push(this.loadEmployeesBkp());
+        aPromises.push(this.loadEmployeesBkp(mOptions));
       }
 
       return aPromises.length ? Promise.all(aPromises) : Promise.resolve();
     },
 
-    // Se dispara cuando el usuario hace click en un tile/documento.
-    // Primero garantiza que los datos estén cargados, después abre el diálogo.
-    _handleTileSelection: function (sTitle) {
-      return this._ensureDataForTitle(sTitle).then(() => {
-        this._openDialogForTitle(sTitle); // El diálogo se abre solo cuando los datos ya están listos
-      });
+    _handleTileSelection: function (sTitle, sCompany) {
+      return this._openDialogForTitle(sTitle, sCompany);
     },
 
-    _preloadEmployeesForStartup: function () {
+    _preloadEmployeesForStartup: function (bIncludeInactive = true) {
       if (this._initialEmployeesPreloadRequest) {
         return this._initialEmployeesPreloadRequest;
       }
@@ -509,7 +549,7 @@ sap.ui.define([
         }));
       }
       // El perfil operativo nunca consulta ni expone listas de otros colaboradores.
-      if (!bOperational && !this._inactiveEmployeesLoaded) {
+      if (bIncludeInactive && !bOperational && !this._inactiveEmployeesLoaded) {
         aPreloads.push(this.loadEmployeesBkp({ suppressBusy: true, silent: true }));
       }
 
@@ -612,6 +652,9 @@ sap.ui.define([
         DialogIcon:         "sap-icon://document-text",
         ShowDateFilter:     false,
         ShowDocuSignButton: false,
+        EmployeeTableLoading: false,
+        EmployeeTableReady: false,
+        EmployeeTableMessage: "",
         IsDarkMode:         bDarkMode,
         ThemeToggleText:    bDarkMode ? "☾" : "☀",
         ThemeToggleTooltip: bDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"
@@ -642,7 +685,7 @@ sap.ui.define([
       [
         "customListItemKitRetiro", "customListItemOtroSiRodamiento",
         "customListItemOtroSiAlimentacion15", "customListItemOtroSiAlimentacion11",
-        "customListItemOtroSiAlimentacion10", "customListItemBeneficios",
+        "customListItemOtroSiAlimentacion10", "customListItemOtroSiProgramaMetas", "customListItemOtroSiAlimentacionOficinas", "customListItemOtroSiAlimentacionSucursales", "customListItemOtroSiSalarioVariable", "customListItemOtroSiMovilizacion", "customListItemBeneficios",
         "customListItemSolicitudDeduccionesRetencion", "customListItemCompromisoEtica",
         "customListItemAutorizacionDescuento", "customListItemDatosPersonales",
         "customListItemNoDeclarante", "customListItemProtocoloRecibo",
@@ -803,8 +846,8 @@ sap.ui.define([
     // ═══════════════════════════════════════════════════════════════════
     // Oculta el splash screen de arranque una vez que el grid de tiles
     // tiene posiciones estables visualmente.
-    // Tiene un tiempo mínimo de espera (2.4s) y un máximo (6.5s) para
-    // garantizar que siempre se oculte, aunque el layout no se estabilice.
+    // Espera hasta 6.5s para que el layout se estabilice. En BTP mantiene
+    // la espera mínima de 2.4s; la vista previa usa el layout apenas esté listo.
     // ═══════════════════════════════════════════════════════════════════
 
     _hideInitialPreloader: function () {
@@ -823,7 +866,7 @@ sap.ui.define([
     // Espera a que el grid de tiles tenga posiciones estables durante
     // varios frames consecutivos antes de dar la señal de "listo".
     _waitForInitialLayoutReady: function () {
-      const iMinWait              = 2400;  // Mínimo de espera (ms), aunque el layout ya esté listo
+      const iMinWait              = this._isLocalPreview() ? 0 : 2400;
       const iMaxWait              = 6500;  // Máximo: si nunca se estabiliza, se libera igual
       const iRequiredStableFrames = 12;   // Frames seguidos con el mismo layout para considerar "estable"
       const iStartedAt            = Date.now();
@@ -968,6 +1011,12 @@ sap.ui.define([
       });
     },
 
+    _isLocalPreview: function () {
+      const sHostname = window.location.hostname.toLowerCase();
+      return ["localhost", "127.0.0.1", "[::1]"].includes(sHostname)
+        || sHostname.endsWith(".applicationstudio.cloud.sap");
+    },
+
     // Detecta el username logueado a través de la API de SAP BTP, lo convierte
     // al userId real de SuccessFactors y continúa con la autorización por grupos.
     getUserInfo: function () {
@@ -989,12 +1038,8 @@ sap.ui.define([
         // obligatoria para administradores externos y no debe bloquear el acceso.
         that.getDataUser(sUserId);
       };
-      // La vista previa no tiene approuter ni API de usuario de BTP.
-      // Usa una identidad local y conserva la validación real de grupos en SSFF.
-      const sHostname = window.location.hostname.toLowerCase();
-      const bLocalPreview = ["localhost", "127.0.0.1", "[::1]"].includes(sHostname)
-        || sHostname.endsWith(".applicationstudio.cloud.sap");
-      const url = this.getBaseURL() + (bLocalPreview
+      // En la vista previa se usa una identidad local y se validan sus grupos en SSFF.
+      const url = this.getBaseURL() + (this._isLocalPreview()
         ? "/localService/currentUser.json"
         : "/user-api/currentUser");
       UseroModel.attachRequestCompleted(async function (oEvent) {
@@ -1173,7 +1218,7 @@ sap.ui.define([
           const aTileIds = [
             "customListItemKitRetiro", "customListItemOtroSiRodamiento",
             "customListItemOtroSiAlimentacion15", "customListItemOtroSiAlimentacion11",
-            "customListItemOtroSiAlimentacion10", "customListItemBeneficios",
+            "customListItemOtroSiAlimentacion10", "customListItemOtroSiProgramaMetas", "customListItemOtroSiAlimentacionOficinas", "customListItemOtroSiAlimentacionSucursales", "customListItemOtroSiSalarioVariable", "customListItemOtroSiMovilizacion", "customListItemBeneficios",
             "customListItemSolicitudDeduccionesRetencion", "customListItemCompromisoEtica",
             "customListItemAutorizacionDescuento", "customListItemDatosPersonales",
             "customListItemNoDeclarante", "customListItemProtocoloRecibo",
@@ -1220,7 +1265,12 @@ sap.ui.define([
           that._allowedDocumentIds = oVisibleTiles;
           that.onDocumentSearch();
 
-          that._completeInitialPreload(true);
+          if (that._isLocalPreview()) {
+            that._completeInitialPreload(false).then(() => that._preloadEmployeesForStartup(false))
+              .catch(oError => console.warn("No se completó la precarga de colaboradores activos.", oError));
+          } else {
+            that._completeInitialPreload(true);
+          }
         },
         error: function (oError) {
           const sStatusCode = String(oError?.statusCode || oError?.status || "").trim();
@@ -1261,7 +1311,6 @@ sap.ui.define([
       if (this._activeEmployeesRequest) return this._activeEmployeesRequest;
 
       const oComponentModel = this.getOwnerComponent().getModel();
-      const oViewStateModel = this.getOwnerComponent().getModel("view");
 
       const sSelect = [
         "userId", "status", "firstName", "lastName", "email", "nationality",
@@ -1303,19 +1352,14 @@ sap.ui.define([
         "empInfo/personNav/nationalIdNav/customString2Nav"
       ].join(",");
 
-      // Bloquea el botón Descargar hasta que EmpJob termine
-      oViewStateModel.setProperty("/EmpJobLoaded", false);
-
       const sUserFilter = mOptions.userId
         ? `userId eq '${String(mOptions.userId).replace(/'/g, "''")}' and status eq 't'`
         : "status eq 't' and (empInfo/jobInfoNav/company eq 'CO10' or empInfo/jobInfoNav/company eq 'CO24')";
 
-      const fnReadUsers = () => this._readOData(oComponentModel, "/User", {
-        urlParameters: {
-          "$select": sSelect,
-          "$filter": sUserFilter,
-          "$expand": sExpand
-        }
+      const fnReadUsers = () => this._readEmployeePages(oComponentModel, {
+        "$select": sSelect,
+        "$filter": sUserFilter,
+        "$expand": sExpand
       });
 
       const pFetch = (mOptions.suppressBusy ? Promise.resolve().then(fnReadUsers) : this._withBusy(fnReadUsers)).then(async oUsers => {
@@ -1378,6 +1422,7 @@ sap.ui.define([
           const userIds    = enrichedUsers.map(u => u.userId).filter(Boolean);
           const chunkSize  = 50;
           const managerMap = {};
+          const empEndDateMap = {};
 
           const payScaleAreaMap = {};
           try {
@@ -1398,7 +1443,7 @@ sap.ui.define([
             const filterIds = chunk.map(id => `userId eq '${id}'`).join(" or ");
 
             // ─── Llamadas en paralelo: EmpJob + PerEmail + PerPhone + PerAddress ─────────────────
-            const [empJobData, perEmailData, perPhoneData, perAddressData] = await Promise.all([  // ← NUEVO: Promise.all
+            const [empJobData, perEmailData, perPhoneData, perAddressData, empEmploymentData] = await Promise.all([
 
               this._readOData(oComponentModel, "/EmpJob", {
                 urlParameters: {
@@ -1432,9 +1477,15 @@ sap.ui.define([
                   "$filter": `(${chunk.map(id => `personIdExternal eq '${id}'`).join(" or ")}) and addressType eq 'home'`,
                   "$expand": "cityNav"
                 }
-              }).catch(e => { console.warn("PerAddress falló:", e); return { results: [] }; })
+              }).catch(e => { console.warn("PerAddress falló:", e); return { results: [] }; }),
 
+              this._readOData(oComponentModel, "/EmpEmployment", {
+                urlParameters: { "$select": "userId,endDate", "$filter": `(${filterIds})` }
+              }).catch(e => { console.warn("EmpEmployment endDate falló:", e); return { results: [] }; })
             ]);
+            (empEmploymentData?.results || []).forEach(emp => {
+              if (emp.userId) empEndDateMap[emp.userId] = emp.endDate || null;
+            });
             // ────────────────────────────────────────────────────────────────────────
 
             const empJobResults  = Array.isArray(empJobData?.results)  ? empJobData.results  : [];
@@ -1483,21 +1534,6 @@ sap.ui.define([
 
           }
 
-          // ← NUEVO: fecha de baja desde EmpEmployment (en activos vendrá null normalmente)
-          const empEmpData = await this._readOData(oComponentModel, "/EmpEmployment", {
-            urlParameters: {
-              "$select": "userId,endDate",
-              "$filter": userIds.map(id => `userId eq '${id}'`).join(" or ")
-              // Sin chunks: EmpEmployment es liviano y el filter de userId es suficiente.
-              // Si la empresa tiene miles de empleados activos, envolver esto en el mismo loop de chunks.
-            }
-          }).catch(e => { console.warn("EmpEmployment endDate falló:", e); return { results: [] }; });
-
-          const empEndDateMap = {};
-          (empEmpData?.results || []).forEach(emp => {
-            if (emp.userId) empEndDateMap[emp.userId] = emp.endDate || null;
-          });
-
           enrichedUsers.forEach(user => {
             const mgr = managerMap[user.userId] || {};
             user.managerId        = mgr.managerId        || "";
@@ -1523,14 +1559,11 @@ sap.ui.define([
 
           this._activeAdministrativeUsers = this._prepareEmployeeDialogUsers(enrichedUsers);
 
-          // Habilita el botón Descargar y marca la carga como completa
-          oViewStateModel.setProperty("/EmpJobLoaded", true);
           this._activeEmployeesLoaded = true;
           return enrichedUsers;
 
         } catch (e) {
           console.error("No se pudo completar la carga de datos SSFF para empleados activos:", e);
-          oViewStateModel.setProperty("/EmpJobLoaded", false);
           this._activeEmployeesLoaded = false;
           throw e;
         }
@@ -1540,7 +1573,6 @@ sap.ui.define([
         if (!mOptions.silent) {
           MessageToast.show("Error cargando los datos.");
         }
-        oViewStateModel?.setProperty("/EmpJobLoaded", false); // No se marca listo si la carga completa falló
         this._activeEmployeesLoaded = false;
         throw oError;
       });
@@ -1602,12 +1634,10 @@ sap.ui.define([
         "hr"
       ].join(",");
 
-      const fnReadUsers = () => this._readOData(oComponentModel, "/User", {
-        urlParameters: {
-          "$select": sSelect,
-          "$filter": `status ne 't' and (empInfo/jobInfoNav/company eq 'CO10' or empInfo/jobInfoNav/company eq 'CO24')`, // ne 't' = no activo
-          "$expand": sExpand
-        }
+      const fnReadUsers = () => this._readEmployeePages(oComponentModel, {
+        "$select": sSelect,
+        "$filter": `status ne 't' and (empInfo/jobInfoNav/company eq 'CO10' or empInfo/jobInfoNav/company eq 'CO24')`, // ne 't' = no activo
+        "$expand": sExpand
       });
 
       const pFetch = (mOptions.suppressBusy ? Promise.resolve().then(fnReadUsers) : this._withBusy(fnReadUsers)).then(async oData => {
@@ -1667,6 +1697,7 @@ sap.ui.define([
           const userIds    = aUsers.map(u => u.userId).filter(Boolean);
           const chunkSize  = 50;
           const managerMap = {};
+          const empEndDateMap = {};
 
           const payScaleAreaMap = {};
           try {
@@ -1687,7 +1718,7 @@ sap.ui.define([
             const filterIds = chunk.map(id => `userId eq '${id}'`).join(" or ");
 
             // ─── Llamadas en paralelo: EmpJob + PerEmail + PerPhone ─────────────────
-            const [empJobData, perEmailData, perPhoneData, perAddressData] = await Promise.all([  // ← NUEVO: Promise.all
+            const [empJobData, perEmailData, perPhoneData, perAddressData, empEmploymentData] = await Promise.all([
 
               this._readOData(oComponentModel, "/EmpJob", {
                 urlParameters: {
@@ -1721,9 +1752,15 @@ sap.ui.define([
                   "$filter": `(${chunk.map(id => `personIdExternal eq '${id}'`).join(" or ")}) and addressType eq 'home'`,
                   "$expand": "cityNav"
                 }
-              }).catch(e => { console.warn("PerAddress falló:", e); return { results: [] }; })
+              }).catch(e => { console.warn("PerAddress falló:", e); return { results: [] }; }),
 
+              this._readOData(oComponentModel, "/EmpEmployment", {
+                urlParameters: { "$select": "userId,endDate", "$filter": `(${filterIds})` }
+              }).catch(e => { console.warn("EmpEmployment endDate falló:", e); return { results: [] }; })
             ]);
+            (empEmploymentData?.results || []).forEach(emp => {
+              if (emp.userId) empEndDateMap[emp.userId] = emp.endDate || null;
+            });
             // ────────────────────────────────────────────────────────────────────────
 
             const empJobResults  = Array.isArray(empJobData?.results)  ? empJobData.results  : [];
@@ -1770,21 +1807,6 @@ sap.ui.define([
               }
             });
           }
-
-          // ← NUEVO: fecha de baja desde EmpEmployment (en activos vendrá null normalmente)
-          const empEmpData = await this._readOData(oComponentModel, "/EmpEmployment", {
-            urlParameters: {
-              "$select": "userId,endDate",
-              "$filter": userIds.map(id => `userId eq '${id}'`).join(" or ")
-              // Sin chunks: EmpEmployment es liviano y el filter de userId es suficiente.
-              // Si la empresa tiene miles de empleados activos, envolver esto en el mismo loop de chunks.
-            }
-          }).catch(e => { console.warn("EmpEmployment endDate falló:", e); return { results: [] }; });
-
-          const empEndDateMap = {};
-          (empEmpData?.results || []).forEach(emp => {
-            if (emp.userId) empEndDateMap[emp.userId] = emp.endDate || null;
-          });
 
           aUsers.forEach(user => {
             const mgr = managerMap[user.userId] || {};
@@ -1842,63 +1864,55 @@ sap.ui.define([
     // se puede agregar la lógica acá según el sTitle recibido.
     // ═══════════════════════════════════════════════════════════════════
 
-    _openDialogForTitle: function (sTitle, sCompany) {
-      const oView           = this.getView();
-      const oDialog         = oView.byId("employeeDialog");
+    _openDialogForTitle: async function (sTitle, sCompany) {
+      const oView = this.getView();
+      const oDialog = oView.byId("employeeDialog");
       const oViewStateModel = oView.getModel("view");
-
-      if (!oViewStateModel) {
-        console.error("No se encontró el modelo 'view'.");
+      if (!oDialog || !oViewStateModel) {
+        console.error("No se pudo preparar el diálogo de colaboradores.");
         return;
       }
 
-      // Decide si mostrar activos o inactivos según el documento
-      const isInactive   = this._isInactiveDocumentTitle(sTitle);
-      const oSourceModel = isInactive ? oView.getModel("inactive") : oView.getModel();
-      const aUsers       = isInactive
-        ? (oSourceModel?.getProperty("/InactiveUsers") || [])
-        : (oSourceModel?.getProperty("/User") || []);
-
-      let aFilteredUsers = isInactive ? this._inactiveAdministrativeUsers : this._activeAdministrativeUsers;
-      if (!Array.isArray(aFilteredUsers) || !aFilteredUsers.length) {
-        aFilteredUsers = this._prepareEmployeeDialogUsers(aUsers, { inactiveOnly: isInactive });
-        if (isInactive) {
-          this._inactiveAdministrativeUsers = aFilteredUsers;
-        } else {
-          this._activeAdministrativeUsers = aFilteredUsers;
-        }
-      }
-
-      if (sCompany) {
-        aFilteredUsers = aFilteredUsers.filter(u => u.company === sCompany);
-      }
-
-      if ((!Array.isArray(aUsers) || aUsers.length === 0) && !aFilteredUsers.length) {
-        console.error("No hay usuarios disponibles para el diálogo.");
-        return;
-      }
-
-      if (!aFilteredUsers.length) {
-        console.warn("No se encontraron usuarios Administrativos.");
-      }
-
-      oViewStateModel.setProperty("/BaseUsers",     aFilteredUsers);
-      oViewStateModel.setProperty("/FilteredUsers", aFilteredUsers);
-      oViewStateModel.setProperty("/DialogTitle",   sTitle);
+      const oRequest = {};
+      this._employeeDialogRequest = oRequest;
+      const bInactive = this._isInactiveDocumentTitle(sTitle);
+      const bLoading = bInactive ? !this._inactiveEmployeesLoaded : !this._activeEmployeesLoaded;
+      oViewStateModel.setProperty("/BaseUsers", []);
+      oViewStateModel.setProperty("/FilteredUsers", []);
+      oViewStateModel.setProperty("/EmployeeTableLoading", bLoading);
+      oViewStateModel.setProperty("/EmployeeTableReady", false);
+      oViewStateModel.setProperty("/EmployeeTableMessage", bLoading
+        ? "Cargando colaboradores…"
+        : "No se encontraron colaboradores para este documento.");
+      oViewStateModel.setProperty("/DialogTitle", sTitle);
       oViewStateModel.setProperty("/ShowDateFilter", this._currentCategory === "kitRetiro");
       oViewStateModel.setProperty("/ShowDocuSignButton", this._shouldShowDocuSignButton());
       this._applyDialogPresentation();
 
-      if (oDialog) {
-        oView.byId("idUserTable").setModel(oViewStateModel, "view");
-        oDialog.setTitle(sTitle);
-        oDialog.open();
-      } else {
-        console.error("No se encontró el diálogo employeeDialog.");
-      }
+      oView.byId("idUserTable").setModel(oViewStateModel, "view");
+      oDialog.setTitle(sTitle);
+      oDialog.open();
 
-      // Resetea los filtros para que el diálogo arranque limpio
-      this._applyCombinedFilters();
+      try {
+        await this._ensureDataForTitle(sTitle, { suppressBusy: true, silent: true });
+        if (this._employeeDialogRequest !== oRequest) return;
+
+        const aUsers = bInactive ? this._inactiveAdministrativeUsers : this._activeAdministrativeUsers;
+        const aFilteredUsers = sCompany ? aUsers.filter(user => user.company === sCompany) : aUsers;
+        oViewStateModel.setProperty("/BaseUsers", aFilteredUsers);
+        oViewStateModel.setProperty("/EmployeeTableMessage", "No se encontraron colaboradores para este documento.");
+        oViewStateModel.setProperty("/EmployeeTableReady", aFilteredUsers.length > 0);
+        this._applyCombinedFilters();
+      } catch {
+        if (this._employeeDialogRequest === oRequest) {
+          oViewStateModel.setProperty("/EmployeeTableMessage",
+            "No se pudieron cargar los colaboradores. Cerrá el selector y volvé a intentarlo.");
+        }
+      } finally {
+        if (this._employeeDialogRequest === oRequest) {
+          oViewStateModel.setProperty("/EmployeeTableLoading", false);
+        }
+      }
     },
 
     _getCompanySelectorConfig: function (sTitle) {
@@ -1912,10 +1926,6 @@ sap.ui.define([
     _openSimpleCompanySelector: function (sTitle) {
       this._companySelectorTitle = sTitle;
       const oView = this.getView();
-      const bInactive = this._isInactiveDocumentTitle(sTitle);
-      const oModel = bInactive ? oView.getModel("inactive") : oView.getModel();
-      const aUsers = (oModel && oModel.getProperty(bInactive ? "/InactiveUsers" : "/User")) || [];
-
       if (this._oSimpleCompanyDialog) this._oSimpleCompanyDialog.destroy();
 
       let sSelectedCompany = "CO10";
@@ -2382,6 +2392,11 @@ sap.ui.define([
       const mPresentation = {
         kitRetiro: { icon: "sap-icon://employee-rejections", cardClass: "card-red" },
         otroSiRodamiento: { icon: "sap-icon://car-rental", cardClass: "card-sky" },
+        otroSiProgramaMetas: { icon: "sap-icon://goal", cardClass: "card-indigo" },
+        otroSiAlimentacionOficinas: { icon: "sap-icon://building", cardClass: "card-teal" },
+        otroSiAlimentacionSucursales: { icon: "sap-icon://meal", cardClass: "card-orange" },
+        otroSiSalarioVariable: { icon: "sap-icon://money-bills", cardClass: "card-purple" },
+        otroSiMovilizacion: { icon: "sap-icon://car-rental", cardClass: "card-sky" },
         otroSiAlimentacion15: { icon: "sap-icon://fridge", cardClass: "card-emerald" },
         otroSiAlimentacion11: { icon: "sap-icon://basket", cardClass: "card-rose" },
         otroSiAlimentacion10: { icon: "sap-icon://meal", cardClass: "card-amber" },
@@ -2450,8 +2465,13 @@ sap.ui.define([
       this.getView().byId("contentContainer").removeStyleClass("blurredBackground");
     },
 
-    // Cierra el diálogo y deja todo el estado limpio para la próxima apertura.
     onCloseDialog: function () {
+      this.byId("employeeDialog").close();
+    },
+
+    // Limpia la selección aunque el diálogo se cierre con Escape.
+    onBeforeCloseDialog: function () {
+      this._employeeDialogRequest = null;
       const oView           = this.getView();
       const oTable          = oView.byId("idUserTable");
       const oBinding        = oTable.getBinding("items");
@@ -2466,12 +2486,11 @@ sap.ui.define([
       oViewStateModel?.setProperty("/BaseUsers",     []);
       oViewStateModel?.setProperty("/FilteredUsers", []);
       oViewStateModel?.setProperty("/ShowDocuSignButton", false);
+      oViewStateModel?.setProperty("/EmployeeTableLoading", false);
+      oViewStateModel?.setProperty("/EmployeeTableReady", false);
       oBinding.filter([]);
       oTable.removeSelections();
       this.aSelectedEmployees = [];
-
-      oView.byId("employeeDialog").close();
-      this.onAfterCloseDialog();
     },
 
 
@@ -2493,14 +2512,8 @@ sap.ui.define([
       const oTable          = oView.byId("idUserTable");
       const isExColaborador = this._isInactiveDocumentTitle(this.sSelectedContract);
 
-      // Parte de la lista base definida al abrir el diálogo
-      const oModel = isExColaborador ? oView.getModel("inactive") : oView.getModel();
-      const aBaseFromState = oViewStateModel?.getProperty("/BaseUsers");
-      let filtered = Array.isArray(aBaseFromState) && aBaseFromState.length
-        ? aBaseFromState
-        : (isExColaborador
-            ? (oModel.getProperty("/InactiveUsers") || [])
-            : (oModel.getProperty("/User") || []));
+      // La lista del diálogo ya está filtrada por documento y empresa.
+      let filtered = oViewStateModel?.getProperty("/BaseUsers") || [];
       const bHasDateFilter = !!(this._activeDateFilter?.dFrom && this._activeDateFilter?.dTo);
       const sSearch = this._activeSearch?.trim() || "";
 
@@ -2696,7 +2709,12 @@ sap.ui.define([
         { group: "onboarding", id: "customListItemOtroSiAlimentacion10", title: "Otro Sí - Alim. 10.000", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 10000 diez mil 10 000" },
         { group: "onboarding", id: "customListItemOtroSiAlimentacion11", title: "Otro Sí - Alim. 11.500", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 11500 once mil quinientos 11 500" },
         { group: "onboarding", id: "customListItemOtroSiAlimentacion15", title: "Otro Sí - Alim. 15.000", desc: "Modificación contrato alimentación", aliases: "otro si alimentacion auxilio contrato 15000 quince mil 15 000" },
-        { group: "onboarding", id: "customListItemOtroSiRodamiento", title: "Otro Sí - Rodamiento", desc: "Auxilio de rodamiento", aliases: "otro si contrato trabajo auxilio rodamiento" }
+        { group: "onboarding", id: "customListItemOtroSiRodamiento", title: "Otro Sí - Rodamiento", desc: "Auxilio de rodamiento", aliases: "otro si contrato trabajo auxilio rodamiento" },
+        { group: "onboarding", id: "customListItemOtroSiProgramaMetas", title: "Otro Sí - Programa Metas", desc: "Bonificación del Programa Metas", aliases: "otrosí bonificacion cyrgo" },
+        { group: "onboarding", id: "customListItemOtroSiAlimentacionOficinas", title: "Otro Sí - Alimentación Oficinas", desc: "Auxilio de alimentación para oficinas", aliases: "otrosi auxilio cyrgo 15000 15.000 quince mil" },
+        { group: "onboarding", id: "customListItemOtroSiAlimentacionSucursales", title: "Otro Sí - Alimentación Sucursales", desc: "Auxilio mensual de alimentación para sucursales", aliases: "otrosi auxilio cyrgo 72000 72.000 setenta y dos mil" },
+        { group: "onboarding", id: "customListItemOtroSiSalarioVariable", title: "Otro Sí - Salario Variable", desc: "Ratificación del esquema de remuneración mixta", aliases: "otrosi cyrgo salario variable basico fijo comisiones" },
+        { group: "onboarding", id: "customListItemOtroSiMovilizacion", title: "Otro Sí - Movilización", desc: "Auxilio extralegal de movilización", aliases: "otrosi cyrgo auxilio mensual movilizacion desplazamiento" }
       ];
     },
 
@@ -2799,17 +2817,48 @@ sap.ui.define([
     onKitRetiroPress: function () {
       this.sSelectedContract = "Kit de Retiro";
       this._currentCategory  = "kitRetiro";
-      this._ensureDataForTitle(this.sSelectedContract)
-        .then(() => {
-          this._openCompanySelector(this.sSelectedContract);
-        })
-        .catch(() => MessageToast.show("Error cargando los datos."));
+      this._openCompanySelector(this.sSelectedContract);
     },
 
     onOtroSiRodamientoPress: function () {
       this.sSelectedContract = "Otro Sí - Rodamiento";
       this._currentCategory  = "otroSiRodamiento";
       this._handleTileSelection(this.sSelectedContract)
+        .catch(() => MessageToast.show("Error cargando los datos."));
+    },
+
+    onOtroSiProgramaMetasPress: function () {
+      this.sSelectedContract = "Otro Sí - Programa Metas";
+      this._currentCategory = "otroSiProgramaMetas";
+      return this._handleTileSelection(this.sSelectedContract, "CO24")
+        .catch(() => MessageToast.show("Error cargando los datos."));
+    },
+
+    onOtroSiAlimentacionOficinasPress: function () {
+      this.sSelectedContract = "Otro Sí - Alimentación Oficinas";
+      this._currentCategory = "otroSiAlimentacionOficinas";
+      return this._handleTileSelection(this.sSelectedContract, "CO24")
+        .catch(() => MessageToast.show("Error cargando los datos."));
+    },
+
+    onOtroSiAlimentacionSucursalesPress: function () {
+      this.sSelectedContract = "Otro Sí - Alimentación Sucursales";
+      this._currentCategory = "otroSiAlimentacionSucursales";
+      return this._handleTileSelection(this.sSelectedContract, "CO24")
+        .catch(() => MessageToast.show("Error cargando los datos."));
+    },
+
+    onOtroSiSalarioVariablePress: function () {
+      this.sSelectedContract = "Otro Sí - Salario Variable";
+      this._currentCategory = "otroSiSalarioVariable";
+      return this._handleTileSelection(this.sSelectedContract, "CO24")
+        .catch(() => MessageToast.show("Error cargando los datos."));
+    },
+
+    onOtroSiMovilizacionPress: function () {
+      this.sSelectedContract = "Otro Sí - Movilización";
+      this._currentCategory = "otroSiMovilizacion";
+      return this._handleTileSelection(this.sSelectedContract, "CO24")
         .catch(() => MessageToast.show("Error cargando los datos."));
     },
 
@@ -2820,11 +2869,7 @@ sap.ui.define([
         this._downloadCurrentUserPDF().catch(() => MessageToast.show("Error generando el documento."));
         return;
       }
-      this._ensureDataForTitle(this.sSelectedContract)
-        .then(() => {
-          this._openCompanySelector(this.sSelectedContract);
-        })
-        .catch(() => MessageToast.show("Error cargando los datos."));
+      this._openCompanySelector(this.sSelectedContract);
     },
 
     onOtroSiAlimentacion11Press: function () {
@@ -2870,11 +2915,7 @@ sap.ui.define([
         this._downloadCurrentUserPDF().catch(() => MessageToast.show("Error generando el documento."));
         return;
       }
-      this._ensureDataForTitle(this.sSelectedContract)
-        .then(() => {
-          this._openCompanySelector(this.sSelectedContract);
-        })
-        .catch(() => MessageToast.show("Error cargando los datos."));
+      this._openCompanySelector(this.sSelectedContract);
     },
 
     onAutorizacionDescuentoPress: function () {
@@ -2905,11 +2946,7 @@ sap.ui.define([
         this._downloadCurrentUserPDF().catch(() => MessageToast.show("Error generando el documento."));
         return;
       }
-      this._ensureDataForTitle(this.sSelectedContract)
-        .then(() => {
-          this._openCompanySelector(this.sSelectedContract);
-        })
-        .catch(() => MessageToast.show("Error cargando los datos."));
+      this._openCompanySelector(this.sSelectedContract);
     },
 
     onContratoIntegralPress: function () {
@@ -2941,31 +2978,19 @@ sap.ui.define([
         this._downloadCurrentUserPDF().catch(() => MessageToast.show("Error generando el documento."));
         return;
       }
-      this._ensureDataForTitle(this.sSelectedContract)
-        .then(() => {
-          this._openCompanySelector(this.sSelectedContract);
-        })
-        .catch(() => MessageToast.show("Error cargando los datos."));
+      this._openCompanySelector(this.sSelectedContract);
     },
 
     onContratoAprendizajeLectivoPress: function () {
       this.sSelectedContract = "Aprendizaje Etapa Lectiva";
       this._currentCategory  = "contratoAprendizajeLectivo";
-      this._ensureDataForTitle(this.sSelectedContract)
-        .then(() => {
-          this._openCompanySelector(this.sSelectedContract);
-        })
-        .catch(() => MessageToast.show("Error cargando los datos."));
+      this._openCompanySelector(this.sSelectedContract);
     },
 
     onContratoAprendizajeProductivoPress: function () {
       this.sSelectedContract = "Aprendizaje Etapa Productiva";
       this._currentCategory  = "contratoAprendizajeProductivo";
-      this._ensureDataForTitle(this.sSelectedContract)
-        .then(() => {
-          this._openCompanySelector(this.sSelectedContract);
-        })
-        .catch(() => MessageToast.show("Error cargando los datos."));
+      this._openCompanySelector(this.sSelectedContract);
     },
 
 
@@ -3063,6 +3088,11 @@ sap.ui.define([
       switch (sCategory) {
         case "kitRetiro":                       fnDownload = () => this.onDownloadPDFKitRetiro(sButtonId); break;
         case "otroSiRodamiento":                fnDownload = () => this.onDownloadPDFOtroSiRodamiento(sButtonId); break;
+        case "otroSiProgramaMetas":             fnDownload = () => otroSiProgramaMetas.onDownloadPDFOtroSiProgramaMetas(this, sButtonId, { selectedUsers: aUsers }); break;
+        case "otroSiAlimentacionOficinas":      fnDownload = () => otroSiAlimentacionOficinas.onDownloadPDFOtroSiAlimentacionOficinas(this, sButtonId, { selectedUsers: aUsers }); break;
+        case "otroSiAlimentacionSucursales":    fnDownload = () => otroSiAlimentacionSucursales.onDownloadPDFOtroSiAlimentacionSucursales(this, sButtonId, { selectedUsers: aUsers }); break;
+        case "otroSiSalarioVariable":          fnDownload = () => otroSiSalarioVariable.onDownloadPDFOtroSiSalarioVariable(this, sButtonId, { selectedUsers: aUsers }); break;
+        case "otroSiMovilizacion":             fnDownload = () => otroSiMovilizacion.onDownloadPDFOtroSiMovilizacion(this, sButtonId, { selectedUsers: aUsers }); break;
         case "otroSiAlimentacion15":            fnDownload = () => this.onDownloadPDFOtroSiAlimentacion15(sButtonId); break;
         case "otroSiAlimentacion11":            fnDownload = () => this.onDownloadPDFOtroSiAlimentacion11(sButtonId); break;
         case "otroSiAlimentacion10":            fnDownload = () => this.onDownloadPDFOtroSiAlimentacion10(sButtonId); break;
@@ -3091,6 +3121,9 @@ sap.ui.define([
           : "Generando documento en formato " + sFormat + "...",
         detail: "No cierres esta ventana hasta que finalice la descarga.",
         doneText: sFormat + " generado correctamente."
+      }).catch(oError => {
+        if (oError?.code !== "MISSING_DOCUMENT_DATA") throw oError;
+        MessageToast.show(oError.message, { duration: 8000 });
       });
     },
 
@@ -3230,10 +3263,10 @@ sap.ui.define([
           payload: "No se pudo preparar el documento para DocuSign. Inténtalo nuevamente.",
           send: "No se pudo enviar el documento a DocuSign. Inténtalo nuevamente."
         };
-        const bEmailError = ["MISSING_SIGNER_EMAIL", "PERSONAL_EMAIL_LOOKUP_FAILED"].includes(oError?.code);
-        sBatchError = bEmailError ? oError.message : mStageMessages[sStage];
+        const bHasActionableError = ["MISSING_SIGNER_EMAIL", "PERSONAL_EMAIL_LOOKUP_FAILED", "MISSING_DOCUMENT_DATA"].includes(oError?.code);
+        sBatchError = bHasActionableError ? oError.message : mStageMessages[sStage];
         if (!aSkippedRecipients.length) {
-          MessageToast.show(sBatchError, bEmailError ? { duration: 8000 } : undefined);
+          MessageToast.show(sBatchError, bHasActionableError ? { duration: 8000 } : undefined);
         }
       } finally {
         this._closeDocumentProgress();
