@@ -6,7 +6,7 @@ sap.ui.define([
 
     const DOCUMENT = {
         title: "Otro Sí - Programa Metas",
-        template: "3. Otro sí Programa Metas.docx",
+        template: "Otro_Si_Programa_Metas_Cyrgo.docx",
         fileSuffix: "Otro_Si_Programa_Metas",
         formatTitleDate,
         render

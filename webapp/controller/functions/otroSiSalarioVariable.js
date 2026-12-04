@@ -6,7 +6,7 @@ sap.ui.define([
 
     const DOCUMENT = {
         title: "Otro Sí - Salario Variable",
-        template: "3. OTROSÍ SALARIO VARIABLE CYRGO.docx",
+        template: "Otro_Si_Salario_Variable_Cyrgo.docx",
         fileSuffix: "Otro_Si_Salario_Variable",
         contentWidth: 700,
         employerSignaturePath: "img/firma_Oscar_Cyrgo.png",

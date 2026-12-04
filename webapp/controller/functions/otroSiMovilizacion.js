@@ -6,7 +6,7 @@ sap.ui.define([
 
     const DOCUMENT = {
         title: "Otro Sí - Movilización",
-        template: "4. Otro Sí al contrato de trabajo - MOVILIZACIÓN.docx",
+        template: "Otro_Si_Movilizacion_Cyrgo.docx",
         fileSuffix: "Otro_Si_Movilizacion",
         contentWidth: 700,
         employerSignaturePath: "img/firma_Oscar_Cyrgo.png",

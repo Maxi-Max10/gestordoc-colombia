@@ -36,6 +36,7 @@ sap.ui.define([
                 await wordGenerator.generateWord({
                     templatePath: sTemplate,
                     fileName: fileBase + ".docx",
+                    addSignatureGap: false,
                     data: {
                         sNombre: name.toLocaleUpperCase("es-CO"),
                         sCedula: user.nationalId,

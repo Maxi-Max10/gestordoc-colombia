@@ -6,7 +6,7 @@ sap.ui.define([
 
     const DOCUMENT = {
         title: "Otro Sí - Alimentación Oficinas",
-        template: "4. Otrosi Alimentacion oficinas (1).docx",
+        template: "Otro_Si_Alimentacion_Oficinas_Cyrgo.docx",
         fileSuffix: "Otro_Si_Alimentacion_Oficinas",
         render
     };

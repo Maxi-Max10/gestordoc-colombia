@@ -46,7 +46,8 @@ sap.ui.define([
             data = {},
             boldPlaceholders = [],
             boldParagraphContains = "",
-            signatureGapBefore = 0
+            signatureGapBefore = 0,
+            addSignatureGap = /(?:^|\/)Otro_Si_/i.test(templatePath)
         } = config;
 
         // ── Paso 1: Asegurar que JSZip esté disponible ─────────────────────────
@@ -169,7 +170,7 @@ sap.ui.define([
             let xml = await zip.files[path].async("string");
             const isCyrgoOtroSi15 = /(?:^|\/)Otro_Si_Alimentacion_15_Cyrgo\.docx$/i.test(templatePath);
             xml = _replaceVariables(xml, variables, {
-                addSignatureGap: /(?:^|\/)Otro_Si_/i.test(templatePath),
+                addSignatureGap,
                 compactConsecutiveEmptyParagraphs: path === "word/document.xml" && isCyrgoOtroSi15,
                 boldPlaceholders,
                 boldParagraphContains,
